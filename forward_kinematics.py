@@ -19,6 +19,22 @@ middle_arc_link = np.array([60.000, 0.000, 91.000])
 top_driven_link = np.array([53.740, 0.000, 95.260])
 top_arc_link = np.array([60.000, 0.000, 76.000])
 
+# Preserve raw CAD components before the approved frame/concurrency correction.
+measured_driven_links = {l: globals()[f"{l}_driven_link"].copy() for l in ("top", "middle", "bottom")}
+measured_arc_links = {l: globals()[f"{l}_arc_link"].copy() for l in ("top", "middle", "bottom")}
+HIP_CENTER = np.array([0., 0., 243.175])
+PLATFORM_RADIUS = 60.0
+DRUM_ANGLE_LIMITS_DEG = (0.0, 30.0)
+for _level, _height in (("top", 94.175), ("middle", 71.175), ("bottom", 48.175)):
+    _axial = measured_arc_links[_level][2]
+    # Idealize passive axes to meet at the confirmed ball center, retaining
+    # their direction and the measured arc axial distances.
+    globals()[f"{_level}_driven_link"] = np.array([
+        _axial / np.sqrt(2), 0., HIP_CENTER[2] - _height - _axial / np.sqrt(2)])
+    # Re-express the measured arc offset by -45 degrees about joint-local z.
+    globals()[f"{_level}_arc_link"] = np.array([
+        PLATFORM_RADIUS / np.sqrt(2), -PLATFORM_RADIUS / np.sqrt(2), _axial])
+
 
 def rotation_z(angle_degrees):
     """Rotation about +z; positive is CCW viewed from above. Input in degrees."""
@@ -114,7 +130,7 @@ home_h_positions = np.array([
     home_g_h1.translation, home_g_h2.translation, home_g_h3.translation
 ])
 home_hip_measured_centroid = home_h_positions.mean(axis=0)
-home_hip_position = np.array([0.0, 0.0, home_hip_measured_centroid[2]])
+home_hip_position = HIP_CENTER.copy()
 # Retain the adjustment (mm) for inspection rather than hiding CAD residuals.
 home_hip_origin_correction = home_hip_position - home_hip_measured_centroid
 
@@ -148,3 +164,69 @@ home_g_hip = RigidTransform(
 home_g_hip_h1 = home_g_hip.inverse() @ home_g_h1
 home_g_hip_h2 = home_g_hip.inverse() @ home_g_h2
 home_g_hip_h3 = home_g_hip.inverse() @ home_g_h3
+
+
+def calculate_frames(theta1=0.0, theta2=0.0, theta3=0.0,
+                     theta4=0.0, theta5=0.0, theta6=0.0):
+    """Return world poses for six independent joint angles, in degrees.
+
+    theta1/2/3 rotate top/middle/bottom drums about world +z.
+    theta4/5/6 rotate the corresponding intermediate joints about their moving
+    local +z. Positive is CCW viewed from the positive axis toward the origin.
+    All defaults are home (zero); this does NOT solve parallel-loop closure.
+
+    Result keys are g_S, g_<level>_drum, g_<level>_joint, g_h1/2/3, g_hip.
+    g_hip is a least-squares rigid fit of the home attachment triangle to the
+    current H origins, for visualization only. It is None if they are collinear.
+    H frames remain attached to their arc links, irrespective of the hip fit.
+    """
+    angles = np.asarray([theta1, theta2, theta3, theta4, theta5, theta6], dtype=float)
+    if angles.shape != (6,) or not np.isfinite(angles).all():
+        raise ValueError("Provide six finite scalar angles in degrees")
+    if np.any(angles[:3] < DRUM_ANGLE_LIMITS_DEG[0]) or np.any(angles[:3] > DRUM_ANGLE_LIMITS_DEG[1]):
+        raise ValueError("theta1, theta2, theta3 must each lie in [0, 30] degrees (CCW)")
+    frames = {"g_S": g_S}
+    for i, level in enumerate(("top", "middle", "bottom")):
+        drum_home = globals()[f"home_g_{level}_drum"]
+        joint_home = globals()[f"home_g_{level}_joint"]
+        h_home = globals()[f"home_g_h{i + 1}"]
+        # Preserve fixed geometry using relative HOME transforms.
+        drum_to_joint = drum_home.inverse() @ joint_home
+        joint_to_h = joint_home.inverse() @ h_home
+        # Premultiply for world rotation; postmultiply for joint-local rotation.
+        drum = RigidTransform(rotation=rotation_z(angles[i])) @ drum_home
+        joint = drum @ drum_to_joint @ RigidTransform(rotation=rotation_z(angles[i + 3]))
+        frames[f"g_{level}_drum"] = drum
+        frames[f"g_{level}_joint"] = joint
+        frames[f"g_h{i + 1}"] = joint @ joint_to_h
+
+    current_points = np.array([frames[f"g_h{i}"].translation for i in (1, 2, 3)])
+    center = current_points.mean(axis=0)
+    centered = current_points - center
+    if np.linalg.matrix_rank(centered) < 2:
+        frames["g_hip"] = None  # Three collinear points cannot determine a plane.
+    else:
+        # Kabsch fit: one proper rigid displacement of the home triangle.
+        # Propagating the original hip offset also preserves its home centering;
+        # moving poses are never clamped to the world z-axis.
+        covariance = (home_h_positions - home_hip_measured_centroid).T @ centered
+        u, _, vt = np.linalg.svd(covariance)
+        sign = np.linalg.det(vt.T @ u.T)
+        rotation = vt.T @ np.diag([1.0, 1.0, sign]) @ u.T
+        displacement = RigidTransform(
+            rotation=rotation,
+            translation=center - rotation @ home_hip_measured_centroid,
+        )
+        frames["g_hip"] = displacement @ home_g_hip
+    return frames
+
+
+def h_distance_changes(frames):
+    """H-pair distance changes from home in mm; diagnostic, not enforced constraints."""
+    return {
+        f"h{i}-h{j}": float(
+            np.linalg.norm(frames[f"g_h{i}"].translation - frames[f"g_h{j}"].translation)
+            - np.linalg.norm(home_h_positions[i - 1] - home_h_positions[j - 1])
+        )
+        for i, j in ((1, 2), (2, 3), (3, 1))
+    }

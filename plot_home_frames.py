@@ -12,26 +12,40 @@ import forward_kinematics as fk
 PLOTS_DIR = Path(__file__).resolve().parent / "plots"
 
 
-def plot_home_frames(axis_length=15.0):
+def plot_home_frames(axis_length=15.0, poses=None, title="Robot home coordinate frames",
+                     hip_label="hip", ax=None, show_labels=True, show_legend=True):
     """Return a figure and 3D axes; all origins and axes are expressed in world mm."""
     if not np.isfinite(axis_length) or axis_length <= 0:
         raise ValueError("axis_length must be positive and finite")
 
-    frames = [("S (world)", fk.g_S)]
+    if poses is None:
+        poses = {"g_S": fk.g_S}
+        for level in ("top", "middle", "bottom"):
+            for part in ("drum", "joint"):
+                key = f"g_{level}_{part}"
+                poses[key] = getattr(fk, "home_" + key)
+        for part in ("h1", "h2", "h3", "hip"):
+            poses[f"g_{part}"] = getattr(fk, f"home_g_{part}")
+
+    frames = [("S (world)", poses["g_S"])]
     for level in ("top", "middle", "bottom"):
         frames.extend([
-            (f"{level} drum", getattr(fk, f"home_g_{level}_drum")),
-            (f"{level} joint", getattr(fk, f"home_g_{level}_joint")),
+            (f"{level} drum", poses[f"g_{level}_drum"]),
+            (f"{level} joint", poses[f"g_{level}_joint"]),
         ])
     frames.extend([
-        ("h1 (top)", fk.home_g_h1),
-        ("h2 (middle)", fk.home_g_h2),
-        ("h3 (bottom)", fk.home_g_h3),
-        ("hip", fk.home_g_hip),
+        ("h1 (top)", poses["g_h1"]),
+        ("h2 (middle)", poses["g_h2"]),
+        ("h3 (bottom)", poses["g_h3"]),
     ])
+    if poses["g_hip"] is not None:
+        frames.append((hip_label, poses["g_hip"]))
 
-    fig = plt.figure(figsize=(11, 9), constrained_layout=True)
-    ax = fig.add_subplot(111, projection="3d")
+    if ax is None:
+        fig = plt.figure(figsize=(11, 9), constrained_layout=True)
+        ax = fig.add_subplot(111, projection="3d")
+    else:
+        fig = ax.figure
     colors = ("tab:red", "tab:green", "tab:blue")
     bounds = []
     for label, pose in frames:
@@ -42,20 +56,21 @@ def plot_home_frames(axis_length=15.0):
             arrow = axis_length * direction
             ax.quiver(*origin, *arrow, color=color, arrow_length_ratio=0.2)
             bounds.append(origin + arrow)
-        ax.text(*(origin + np.array([2.0, 2.0, 2.0])), label, fontsize=8)
+        if show_labels or label.startswith("h"):
+            ax.text(*(origin + np.array([2.0, 2.0, 2.0])), label, fontsize=8)
 
     # Lines show endpoint connectivity, not the physical curved shape of the links.
     for index, level in enumerate(("top", "middle", "bottom"), start=1):
         points = np.array([
-            getattr(fk, f"home_g_{level}_drum").translation,
-            getattr(fk, f"home_g_{level}_joint").translation,
-            getattr(fk, f"home_g_h{index}").translation,
+            poses[f"g_{level}_drum"].translation,
+            poses[f"g_{level}_joint"].translation,
+            poses[f"g_h{index}"].translation,
         ])
         ax.plot(*points.T, color="0.45", linewidth=1.5)
 
     triangle = np.array([
-        fk.home_g_h1.translation, fk.home_g_h2.translation,
-        fk.home_g_h3.translation, fk.home_g_h1.translation,
+        poses["g_h1"].translation, poses["g_h2"].translation,
+        poses["g_h3"].translation, poses["g_h1"].translation,
     ])
     ax.plot(*triangle.T, color="tab:purple", linestyle="--", linewidth=1.2)
     # Hip-relative attachment transforms describe these same H frames, so they
@@ -70,15 +85,17 @@ def plot_home_frames(axis_length=15.0):
     ax.set_xlabel("World X (mm)")
     ax.set_ylabel("World Y (mm)")
     ax.set_zlabel("World Z (mm)")
-    ax.set_title("Robot home coordinate frames")
+    ax.set_title(title)
     ax.view_init(elev=24, azim=35)
-    ax.legend(handles=[
+    legend_handles = [
         Line2D([0], [0], color=color, label=f"Local {axis}")
         for axis, color in zip("xyz", colors)
     ] + [
         Line2D([0], [0], color="0.45", label="Link endpoints"),
         Line2D([0], [0], color="tab:purple", linestyle="--", label="H-frame triangle"),
-    ], loc="upper left")
+    ]
+    if show_legend:
+        ax.legend(handles=legend_handles, loc="upper left")
     return fig, ax
 
 
