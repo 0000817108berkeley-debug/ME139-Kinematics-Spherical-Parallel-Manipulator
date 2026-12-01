@@ -47,7 +47,7 @@ def save_hip_equation():
     text(.045, .17, r'$\beta=(\theta_4,\theta_5,\theta_6)$ is solved numerically; angles supplied to the code are degrees.', 18)
     text(.045, .112, r'$E_0=E(0)$ and $R_{\mathrm{hip},0}$ are home constants, preserving the existing hip-axis convention.', 18)
     text(.045, .048, 'Implicit forward kinematics: a branch must be selected; no pose is returned unless closure is satisfied.', 17)
-    path = Path(__file__).resolve().parent / 'plots' / 'hip_forward_kinematics.png'
+    path = Path(__file__).resolve().parent / 'matrix equations' / 'hip_forward_kinematics.png'
     path.parent.mkdir(exist_ok=True)
     fig.savefig(path, dpi=200); fig.savefig(path.with_suffix('.svg')); plt.close(fig)
     return path

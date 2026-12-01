@@ -45,7 +45,7 @@ def verify_equations():
 
 
 def save_detailed_equation_sheet():
-    """Save a reproducible equation image under the project's ignored plots folder."""
+    """Save a reproducible equation image under the project's ignored matrix equations folder."""
     verify_equations()
     fig = plt.figure(figsize=(15, 20), facecolor="white")
     ax = fig.add_axes([0.055, 0.025, 0.89, 0.95])
@@ -93,7 +93,7 @@ def save_detailed_equation_sheet():
         line(y-.062, f"M{i} =\n" + matrix_text(M.matrix), 12, family="monospace")
     line(.028, "At all-zero angles: g_hi = M_i. H orientations remain rigidly attached to their arc links.", 12)
     line(.009, "Verified numerically against calculate_frames at home and 12 random six-angle configurations.", 11)
-    output = Path(__file__).resolve().parent / "plots" / "independent_frame_equations_detailed.png"
+    output = Path(__file__).resolve().parent / "matrix equations" / "independent_frame_equations_detailed.png"
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=180)
     plt.close(fig)
@@ -143,7 +143,7 @@ def save_equation_sheet():
     text(.62, .177, r"$\alpha_k=\pi\theta_k/180$  (radians)", 18)
     ax.text(.055, .075, "Six independent inputs  |  H frames follow their arc links  |  No rigid-platform constraints",
             fontsize=16, color=muted, va="center")
-    output = Path(__file__).resolve().parent / "plots" / "independent_frame_equations.png"
+    output = Path(__file__).resolve().parent / "matrix equations" / "independent_frame_equations.png"
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=200)
     fig.savefig(output.with_suffix(".svg"))

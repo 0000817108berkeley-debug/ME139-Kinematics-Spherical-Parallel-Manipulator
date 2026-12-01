@@ -39,7 +39,7 @@ def display_polynomial(expr, variables):
 
 def save_expanded_matrices(matrix_only=False):
     """Write one 16:9 PNG and SVG per layer, checking symbolic and displayed entries."""
-    output_dir = Path(__file__).resolve().parent / "plots"
+    output_dir = Path(__file__).resolve().parent / "matrix equations"
     output_dir.mkdir(exist_ok=True)
     outputs = []
     rng = np.random.default_rng(139)
