@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from scipy.optimize import minimize, least_squares
-from home_branch_kinematics import hip_angles
+from kinematics.home import hip_angles
 
 
 def find_constant_yaw_chord(q, euler):

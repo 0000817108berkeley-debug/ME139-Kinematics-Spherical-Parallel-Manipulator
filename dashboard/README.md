@@ -1,65 +1,86 @@
-# Spherical wrist linkage dashboard
+# Spherical wrist dashboard
 
-Run from the repository root after installing the dashboard dependencies:
+Run from the repository root:
 
 ```powershell
-.\.venv-kinematics\Scripts\python.exe -m pip install -r dashboard\requirements.txt
 .\.venv-kinematics\Scripts\python.exe -m dashboard.app
 ```
 
-Open <http://127.0.0.1:8050>. The server binds to loopback only; it is local and
-does not deploy or transmit robot data. Live reload is enabled for local development;
-saving Python or dashboard asset changes refreshes the running app.
+Open http://127.0.0.1:8050 . Local-only server with live reload.
 
-## Views
+All four views are permanently mounted in a 2x2 grid (one column on narrow
+screens): FK, IK, intermediate joint space, and orientation workspace. Large
+plot heights are retained; the page can scroll vertically. Shared drum sliders
+and Animate FK remain above the grid. Dragging a drum slider pauses motion.
+Drag inside any plot to orbit; use the wheel to zoom, including during animation.
+The renderer retains the camera throughout coordinate updates. While a plot is
+being manipulated, its coordinate redraws are capped at 10 Hz to leave time for
+camera input; other plots and the animation clock keep their normal cadence.
+Scene reconstruction (frame toggles or a new workspace slice) waits until the
+gesture ends. Ordinary mechanism and marker animation continues during a drag.
 
-Forward kinematics, inverse kinematics, and the workspace explorer are shown
-together on one responsive page. The mechanism plots retain their camera while
-the controls update. Use each Plotly toolbar to orbit or pan, and scroll to
-zoom. The shared checkbox toggles the enlarged coordinate frames.
-FK and IK sliders use a vertically compact layout; key orientation, solved-angle,
-and transform outputs are emphasized in separate bold result cells.
+The intermediate explorer reuses the actual green home-branch surface (469
+vertices, 864 triangles), outlines its sampled boundary, and draws a red marker
+plus three guides through the exact solved theta4/theta5/theta6 configuration.
+The orientation workspace shows the same FK configuration in alpha/beta/gamma.
+Static meshes are reused; ordinary motion updates only marker/guide coordinates.
+Drum circles and gold radii use the physical drum transform exactly once.
 
-- **Forward kinematics:** the three actuated top/middle/bottom drum angles,
-  closure-verified home-connected pose, passive-angle values, frame plot,
-  extrinsic world-XYZ orientation, and `T_S_hip` homogeneous transform. Use
-  **Animate FK** to ease from the current drum settings into a repeating,
-  synchronized one-degree-of-freedom path; click **Pause FK** to stop. All
-  three drums sweep together between 0° and 30°. Slider changes update during
-  dragging at 0.01° resolution. Animation targets update every 80 ms. FK and IK
-  readouts use the same verified pose as the mechanism; the plots update their
-  trace coordinates directly instead of queuing full-figure transitions. This
-  avoids the growing delay observed at faster update intervals. Manual drags use
-  the same direct browser renderer, without a second server callback. Each
-  mechanism allows one Plotly update at a time and keeps only the latest pending
-  pose, including the final slider position, frame toggles, and invalid targets. The workspace
-  marker refreshes every 480 ms during animation and synchronizes on pause.
-  The dashboard verifies closure along the path; the source model does not
-  include collision checks.
-- **Inverse kinematics:** target α, β, γ sliders, analytic drum candidates
-  filtered through the repository FK/closure model, SO(3) orientation error,
-  and a button to transfer the current FK orientation. The target uses
-  `R = Rz(γ) Ry(β) Rx(α)` in degrees. A failed target clears the displayed
-  mechanism and numeric outputs instead of showing an unlabeled stale pose.
-  **Animate IK** eases from the current verified solution through valid FK
-  poses to home, then sweeps the verified pure-γ target path between 0° and
-  30°; click **Pause IK** to stop. Slider updates use the same 0.01° resolution
-  and 80 ms animation interval.
-- **Workspace explorer:** a translucent purple mesh made from the mapped faces
-  of the cached 2,197-pose actuator-grid boundary, its mapped edge curves, a
-  γ slice with selected and ±1.25° boundary curves, the current FK
-  achieved-orientation marker, and three red coordinate guides from the marker
-  along α, β, and γ. Axes are α, β, γ in degrees. The samples are
-  not a certified continuous workspace boundary; an empty slice does not
-  establish unreachability. Its horizontal legend sits below the plot so it
-  does not take width from the workspace view.
+FK animation uses an 18-second phase-offset sinusoidal loop and a 2.4-second C1
+entry blend from the current pose. Verified unwrapped peak-to-peak excursions:
+alpha 14.683653 degrees; beta 19.508155 degrees; gamma 7.459982 degrees.
+The controller permits one FK request at a time, discards superseded responses,
+and uses elapsed clock time. One authoritative solve supplies all FK views.
+IK retains target sliders and numerical verification; animation/transfer controls
+and their timers/state were removed.
 
-## Model scope
+Each FK/IK transform is paired with a 6x3 geometric manipulator Jacobian at the
+hip origin, expressed in world S. Rows are [vx,vy,vz,wx,wy,wz]; columns correspond
+to actuator rates in rad/s. Linear velocity units are mm/s, angular units rad/s.
+The fixed hip center gives zero linear rows. The angular block is obtained by
+differentiating the solved linkage closure, without extra FK solves or Euler
+angle derivatives. Singular/inconsistent velocity closures are reported.
+The adjacent 3x3 inverse angular Jacobian maps world angular velocity to drum
+rates. This inverts the angular block, since the full 6x3 geometric matrix is
+rectangular. Singular or excessively ill-conditioned inverses are withheld.
+Transforms, output angles, and both Jacobians are visible above the FK/IK plots
+and populated from the verified home pose before browser hydration.
 
-The adapter calls `home_branch_pose` for FK and verifies every IK candidate
-against that same FK with a 0.05° SO(3) angular-distance tolerance. The model
-enforces 0°–30° drum limits and the fixed-center/rigid-triangle closure on the
-home-connected assembly branch. Source scripts explicitly state that passive
-joint limits, collisions, and H-axis/platform orientation closure are not
-modeled. The dashboard reports passive angles but does not invent or enforce
-unspecified passive limits.
+## Checks and recovery
+
+```powershell
+.\.venv-kinematics\Scripts\python.exe -m unittest discover -s dashboard/tests
+node dashboard/tests/test_renderer.cjs
+node dashboard/tests/test_controller.cjs
+.\.venv-kinematics\Scripts\python.exe -m dashboard.benchmark --output dashboard/validation/after.json --compare dashboard/validation/baseline-repeat.json
+```
+
+49 Python tests and both JavaScript regression suites passed. Node is not on
+this shell's PATH; the JS checks were executed using the connected Node runtime.
+The JS suites exercise all four graphs during pointer/wheel gestures, camera
+preservation, latest-only rendering, release outside the canvas, frame toggles,
+slice changes, and the controller's single request loop using mocked Plotly.
+Actual browser interaction verification is distinct; see HANDOFF.md.
+
+The original optimization measured median 7.86 -> 6.41 ms and p95 14.48 -> 9.11 ms.
+The December 2 consolidation comparison, including the newer inverse-Jacobian
+readouts, measured median 17.02 -> 17.27 ms and p95 21.57 -> 21.30 ms. Both pairs
+used 450 updates each with an identical workload within the pair, sequentially
+on this host. These are backend solve/readout/trace/JSON timings, not displayed
+FPS; do not compare absolute values across the two feature sets and sessions.
+The consolidation's transforms, passive angles, and feasibility results match
+its preserved source checkpoint. Full records are in
+`validation/pre-consolidation-2026-12-02.json` and
+`validation/post-consolidation-2026-12-02.json`.
+
+Consolidation map and preserved old launchers: [plotting README](../plotting/README.md).
+Backend geometry, classes and solver map: [kinematics README](../kinematics/README.md).
+The checkpoint is Git tag `checkpoint/dashboard-before-six-changes-2026-12-01`
+at original commit `14ffa42`. Source and generated-data ZIPs are in `.checkpoints/`.
+An additional snapshot before the final reorganization is
+`.checkpoints/before-final-consolidation-2026-12-02.zip`.
+To review the original safely, preserve current changes first, then create a
+separate worktree at that tag; do not reset the current working tree blindly.
+
+Model limitations remain unchanged: no collision/passive limits or H-axis
+orientation closure; sampled surfaces do not certify continuous reachability.

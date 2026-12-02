@@ -2,3 +2,5 @@
 /plots/
 # Generated matrix and equation images
 /matrix equations/
+__pycache__/
+*.pyc

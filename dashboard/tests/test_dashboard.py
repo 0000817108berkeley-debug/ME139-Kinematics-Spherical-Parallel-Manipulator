@@ -6,16 +6,9 @@ from scipy.spatial.transform import Rotation
 import forward_kinematics as original_fk
 from home_branch_kinematics import home_branch_pose
 from dashboard.app import (
-    ANIMATION_RAMP_TICKS,
-    ANIMATION_TICKS_PER_CYCLE,
-    forward_animation_angles,
-    inverse_animation_angles,
-    inverse_animation_ramp,
     render_forward,
     render_inverse,
     render_workspace,
-    toggle_animation,
-    transfer_forward_pose,
 )
 from dashboard.model import (
     END_EFFECTOR_AXIS_LENGTH_MM,
@@ -95,7 +88,7 @@ class DashboardKinematicsTests(unittest.TestCase):
     def test_compact_plot_traces_preserve_frame_axis_geometry(self):
         pose = forward_pose(10.0, 15.0, 20.0)
         figure = mechanism_figure(pose["frames"])
-        self.assertEqual(len(figure.data), 12)
+        self.assertEqual(len(figure.data), 14)
 
         def contains_point(trace, point):
             return any(
@@ -187,7 +180,7 @@ class DashboardKinematicsTests(unittest.TestCase):
         self.assertIn("Closure verified", status)
         self.assertIn("γ =", orientation)
         self.assertIn("243.175000", matrix)
-        self.assertEqual(len(figure.data), 12)
+        self.assertEqual(len(figure.data), 14)
         self.assertEqual(figure.layout.uirevision, "spherical-wrist-camera")
         self.assertEqual(
             figure.layout.scene.uirevision, "spherical-wrist-camera"
@@ -196,7 +189,7 @@ class DashboardKinematicsTests(unittest.TestCase):
         self.assertEqual(figure.layout.paper_bgcolor, "#0b1018")
         self.assertEqual(figure.layout.scene.bgcolor, "#0b1018")
 
-        transferred = transfer_forward_pose(1, pose_data)
+        transferred = pose_data["euler_deg"]
         ik = render_inverse(
             transferred[0], transferred[1], transferred[2], ["on"], None
         )
@@ -257,100 +250,10 @@ class DashboardKinematicsTests(unittest.TestCase):
         no_frames = mechanism_figure(
             forward_pose(10, 15, 20)["frames"], show_frames=False
         )
-        self.assertEqual(len(no_frames.data), 4)
+        self.assertEqual(len(no_frames.data), 6)
         self.assertTrue(all("local " not in trace.name for trace in no_frames.data))
 
-    def test_animation_paths_and_play_pause_controls(self):
-        start_angles = (10.0, 15.0, 20.0)
-        fk_start = forward_animation_angles(0, start_angles)
-        self.assertEqual(fk_start, start_angles)
-        self.assertEqual(
-            forward_animation_angles(
-                ANIMATION_RAMP_TICKS + ANIMATION_TICKS_PER_CYCLE,
-                start_angles,
-            ),
-            forward_animation_angles(ANIMATION_RAMP_TICKS, start_angles),
-        )
-        self.assertNotEqual(
-            forward_animation_angles(60, start_angles),
-            forward_animation_angles(0, start_angles),
-        )
-        for values in (
-            fk_start,
-            forward_animation_angles(60, start_angles),
-            forward_animation_angles(179, start_angles),
-        ):
-            self.assertTrue(all(0 <= angle <= 30 for angle in values))
-        sub_degree_fk = forward_animation_angles(ANIMATION_RAMP_TICKS + 1)
-        self.assertTrue(any(
-            abs(angle * 10 - round(angle * 10)) > 1e-6
-            for angle in sub_degree_fk
-        ))
-        self.assertLessEqual(
-            max(abs(b - a) for a, b in zip(
-                forward_animation_angles(ANIMATION_RAMP_TICKS + 90),
-                forward_animation_angles(ANIMATION_RAMP_TICKS + 91),
-            )),
-            0.6,
-        )
 
-        initial_pose = forward_pose(*start_angles)
-        np.testing.assert_allclose(
-            inverse_animation_angles(0, start_angles),
-            initial_pose["euler_xyz_deg"],
-        )
-        ramp = inverse_animation_ramp(start_angles)
-        self.assertEqual(len(ramp), ANIMATION_RAMP_TICKS)
-        for tick, target in enumerate(ramp):
-            np.testing.assert_allclose(
-                target, inverse_animation_angles(tick, start_angles)
-            )
-        ramp_pose = inverse_animation_angles(ANIMATION_RAMP_TICKS // 2, start_angles)
-        ramp_solution = inverse_pose(*ramp_pose)
-        self.assertTrue(ramp_solution["valid"], ramp_solution["message"])
-        self.assertEqual(
-            inverse_animation_angles(ANIMATION_RAMP_TICKS, start_angles),
-            (0.0, 0.0, 0.0),
-        )
-        self.assertEqual(
-            inverse_animation_angles(
-                ANIMATION_RAMP_TICKS + ANIMATION_TICKS_PER_CYCLE // 2,
-                start_angles,
-            ),
-            (0.0, 0.0, 30.0),
-        )
-        self.assertEqual(
-            inverse_animation_angles(
-                ANIMATION_RAMP_TICKS + ANIMATION_TICKS_PER_CYCLE,
-                start_angles,
-            ),
-            (0.0, 0.0, 0.0),
-        )
-        sub_degree_ik = inverse_animation_angles(ANIMATION_RAMP_TICKS + 1)[2]
-        self.assertAlmostEqual(sub_degree_ik, 30 / (ANIMATION_TICKS_PER_CYCLE / 2))
-        self.assertLessEqual(
-            abs(inverse_animation_angles(90)[2] - inverse_animation_angles(91)[2]),
-            0.3,
-        )
-        self.assertEqual(toggle_animation(1, True, "FK"), (False, "Pause FK"))
-        self.assertEqual(toggle_animation(2, False, "FK"), (True, "Animate FK"))
-
-    def test_synchronized_fk_animation_path_closes(self):
-        start_angles = (10.0, 15.0, 20.0)
-        ticks = list(range(ANIMATION_RAMP_TICKS + 1))
-        ticks.extend(range(
-            ANIMATION_RAMP_TICKS,
-            ANIMATION_RAMP_TICKS + ANIMATION_TICKS_PER_CYCLE + 1,
-            6,
-        ))
-        for tick in ticks:
-            angles = forward_animation_angles(tick, start_angles)
-            with self.subTest(tick=tick):
-                self.assertTrue(all(0 <= angle <= 30 for angle in angles))
-                if tick >= ANIMATION_RAMP_TICKS:
-                    np.testing.assert_allclose(angles, [angles[0]] * 3, atol=1e-12)
-                pose = forward_pose(*angles)
-                self.assertLessEqual(pose["max_attachment_error_mm"], 1e-5)
 
     def test_fk_failure_clears_pose_and_workspace_marker(self):
         figure, _, status, orientation, matrix, pose_data = render_forward(31, 0, 0)

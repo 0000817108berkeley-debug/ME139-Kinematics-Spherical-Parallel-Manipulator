@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
-from home_branch_kinematics import home_branch_pose
+from kinematics.home import home_branch_pose
 
 
 def check_resolution():

@@ -1,0 +1,46 @@
+{
+  "source_snapshot": ".checkpoints/before-final-consolidation-2026-12-02.zip",
+  "normalization": "Only repository plots-directory expression normalized to shared PLOTS_DIR; functions/classes otherwise AST-identical",
+  "checks": [
+    {
+      "legacy": "plot_home_frames",
+      "canonical": "plotting.frames.home",
+      "unchanged_function_class_count": 1
+    },
+    {
+      "legacy": "plot_independent_frames",
+      "canonical": "plotting.frames.independent",
+      "unchanged_function_class_count": 1
+    },
+    {
+      "legacy": "plot_constrained_frames",
+      "canonical": "plotting.frames.constrained",
+      "unchanged_function_class_count": 1
+    },
+    {
+      "legacy": "plot_workspaces",
+      "canonical": "plotting.workspaces.all_branches",
+      "unchanged_function_class_count": 1
+    },
+    {
+      "legacy": "plot_home_branch_workspaces",
+      "canonical": "plotting.workspaces.home_branch",
+      "unchanged_function_class_count": 2
+    },
+    {
+      "legacy": "plot_reachable_workspaces",
+      "canonical": "plotting.workspaces.sphere_sweep",
+      "unchanged_function_class_count": 3
+    },
+    {
+      "legacy": "plot_workspace_solids",
+      "canonical": "plotting.workspaces.solid_envelopes",
+      "unchanged_function_class_count": 2
+    },
+    {
+      "legacy": "plot_workspace_slides",
+      "canonical": "plotting.workspaces.slides",
+      "unchanged_function_class_count": 2
+    }
+  ]
+}

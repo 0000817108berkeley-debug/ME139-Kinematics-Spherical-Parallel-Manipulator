@@ -1,0 +1,9 @@
+{
+  "url": "http://127.0.0.1:8050",
+  "initial_readouts": "passed",
+  "four_orbit_and_scroll_zoom_configs": "passed",
+  "three_FK_updates": "passed",
+  "actual_IK_Dash_callback": "passed",
+  "latest_camera_asset": "passed",
+  "visual_interactions": "not verified by HTTP checks"
+}

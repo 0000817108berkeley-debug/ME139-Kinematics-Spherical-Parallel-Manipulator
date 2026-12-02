@@ -1,0 +1,34 @@
+{
+  "samples": 361,
+  "period_seconds": 18.0,
+  "ramp_seconds": 2.4,
+  "joint_min_deg": [
+    6.0,
+    4.0,
+    7.0
+  ],
+  "joint_max_deg": [
+    24.0,
+    26.0,
+    23.0
+  ],
+  "euler_min_unwrapped_deg": [
+    -7.31376592608803,
+    -9.34718382056219,
+    11.326183008755258
+  ],
+  "euler_max_unwrapped_deg": [
+    7.369886968251983,
+    10.160971636227194,
+    18.786164553008508
+  ],
+  "euler_excursion_deg": [
+    14.683652894340014,
+    19.508155456789382,
+    7.4599815442532496
+  ],
+  "max_adjacent_passive_step_deg": 0.24609082643988245,
+  "max_attachment_error_mm": 6.23498720201505e-14,
+  "max_fine_passive_difference_deg": 8.526512829121202e-14,
+  "max_fine_frame_element_difference": 5.684341886080802e-14
+}

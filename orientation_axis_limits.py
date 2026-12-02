@@ -2,7 +2,7 @@
 from functools import lru_cache
 import numpy as np
 from scipy.optimize import minimize
-from home_branch_kinematics import hip_angles
+from kinematics.home import hip_angles
 
 
 def orientation_axis_limits():

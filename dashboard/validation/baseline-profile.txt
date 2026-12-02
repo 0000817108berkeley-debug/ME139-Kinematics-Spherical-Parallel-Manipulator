@@ -1,0 +1,35 @@
+Tue Dec  1 22:56:13 2026    dashboard/validation/baseline.prof
+
+         7864070 function calls (7738420 primitive calls) in 5.352 seconds
+
+   Ordered by: cumulative time
+   List reduced from 6793 to 25 due to restriction <'home_branch|constrained|exact_hip|calculate_frames|least_squares'>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      175    0.008    0.000    2.491    0.014 home_branch_kinematics.py:11(home_branch_pose)
+      347    0.018    0.000    2.456    0.007 constrained_kinematics.py:10(solve_constrained_frames)
+      694    0.037    0.000    1.664    0.002 forward_kinematics.py:169(calculate_frames)
+      347    0.008    0.000    0.715    0.002 least_squares.py:266(least_squares)
+     5978    0.004    0.000    0.357    0.000 least_squares.py:262(__call__)
+     5978    0.050    0.000    0.353    0.000 constrained_kinematics.py:34(residual)
+     6325    0.038    0.000    0.163    0.000 constrained_kinematics.py:30(points)
+        1    0.000    0.000    0.159    0.159 home_branch_kinematics.py:1(<module>)
+        1    0.000    0.000    0.158    0.158 constrained_kinematics.py:1(<module>)
+      347    0.001    0.000    0.007    0.000 least_squares.py:102(prepare_bounds)
+      347    0.002    0.000    0.006    0.000 least_squares.py:137(check_x_scale)
+        1    0.000    0.000    0.004    0.004 least_squares.py:1(<module>)
+      347    0.002    0.000    0.003    0.000 constrained_kinematics.py:63(<lambda>)
+        1    0.000    0.000    0.002    0.002 equality_constrained_sqp.py:1(<module>)
+        1    0.000    0.000    0.001    0.001 _constrained_layout.py:1(<module>)
+      347    0.000    0.000    0.001    0.000 least_squares.py:113(check_tolerance)
+     1041    0.000    0.000    0.001    0.000 least_squares.py:103(<genexpr>)
+     1041    0.000    0.000    0.000    0.000 least_squares.py:114(check)
+      347    0.000    0.000    0.000    0.000 least_squares.py:257(__init__)
+      347    0.000    0.000    0.000    0.000 least_squares.py:226(construct_loss_function)
+      347    0.000    0.000    0.000    0.000 constrained_kinematics.py:58(<genexpr>)
+      347    0.000    0.000    0.000    0.000 least_squares.py:167(check_jac_sparsity)
+      347    0.000    0.000    0.000    0.000 least_squares.py:922(_dummy_hess)
+        1    0.000    0.000    0.000    0.000 exact_hip_kinematics.py:1(<module>)
+        1    0.000    0.000    0.000    0.000 least_squares.py:255(_WrapArgsKwargs)
+
+

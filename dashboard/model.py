@@ -2,12 +2,14 @@
 
 from pathlib import Path
 from itertools import product
+from functools import lru_cache
 
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from home_branch_kinematics import home_branch_pose
-from plot_inverse_kinematics import inverse_candidates
+from kinematics.home import home_branch_pose
+from kinematics.inverse import inverse_candidates
+from workspace_geometry import build_intermediate_surface
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +18,7 @@ IK_TOLERANCE_DEG = 0.05
 WORKSPACE_SLICE_THICKNESS_DEG = 2.5
 FRAME_AXIS_LENGTH_MM = 30.0
 END_EFFECTOR_AXIS_LENGTH_MM = 42.0
+DRUM_INDICATOR_RADIUS_MM = 18.0
 FK_CONTINUATION_STEP_DEG = 15.0
 
 
@@ -262,6 +265,39 @@ def _workspace_slice_curves(orientations, triangles, gamma_deg):
     return curves
 
 
+@lru_cache(maxsize=1)
+def _drum_unit_circle():
+    phase = np.linspace(0.0, 2.0 * np.pi, 49)
+    return np.column_stack((np.cos(phase), np.sin(phase)))
+
+
+def drum_indicator_geometry(frames):
+    """Return drum rings and clock hands in world millimetres.
+
+    calculate_frames already premultiplies each drum's home transform by
+    Rz(theta). Its local +x therefore includes the physical zero and sign:
+    use it directly for the hand, without applying theta a second time.
+    The ring basis depends only on the axis, keeping its polygon stationary
+    as the hand rotates about the model's fixed world +z drum axes.
+    """
+    result = []
+    for level in ("top", "middle", "bottom"):
+        drum = frames[f"g_{level}_drum"]
+        center, axis = drum.translation, drum.rotation[:, 2]
+        reference = np.array([1.0, 0.0, 0.0])
+        if abs(np.dot(reference, axis)) > 0.99:
+            reference = np.array([0.0, 1.0, 0.0])
+        first = reference - axis * np.dot(reference, axis)
+        first /= np.linalg.norm(first)
+        second = np.cross(axis, first)
+        ring = center + DRUM_INDICATOR_RADIUS_MM * (
+            _drum_unit_circle() @ np.vstack((first, second))
+        )
+        hand = np.array([center, center + DRUM_INDICATOR_RADIUS_MM * drum.rotation[:, 0]])
+        result.append({"level": level, "ring": ring, "hand": hand})
+    return result
+
+
 def _mechanism_trace_data(frames, show_frames=True):
     bounds = []
     axis_colors = {"x": "#ef4444", "y": "#22c55e", "z": "#3b82f6"}
@@ -391,6 +427,24 @@ def _mechanism_trace_data(frames, show_frames=True):
         name="H-frame triangle",
         hovertemplate="H-frame attachment triangle<extra></extra>",
     ))
+    indicators = drum_indicator_geometry(frames)
+    for geometry_key, name, color, width in (
+        ("ring", "Drum rotation circles", "#60a5fa", 3),
+        ("hand", "Drum rotation radii", "#fbbf24", 7),
+    ):
+        coordinates = {"x": [], "y": [], "z": [], "hovertext": []}
+        for indicator in indicators:
+            points = indicator[geometry_key]
+            bounds.extend(points)
+            for column, coordinate in enumerate(("x", "y", "z")):
+                coordinates[coordinate].extend(points[:, column].tolist() + [None])
+            coordinates["hovertext"].extend(
+                [f"{indicator['level']} drum rotation"] * len(points) + [None]
+            )
+        traces.append(dict(
+            **coordinates, mode="lines", line=dict(color=color, width=width),
+            name=name, hovertemplate="%{hovertext}<extra></extra>",
+        ))
     return traces, bounds
 
 
@@ -435,6 +489,7 @@ def mechanism_figure(frames, title="Spherical wrist linkage", show_frames=True):
         ),
         uirevision="spherical-wrist-camera",
         scene=dict(
+            dragmode="orbit",
             bgcolor="#0b1018",
             xaxis=dict(axis_style, title="World X (mm)", range=bounds[0]),
             yaxis=dict(axis_style, title="World Y (mm)", range=bounds[1]),
@@ -462,7 +517,7 @@ def empty_mechanism_figure(message, title="No verified pose to display"):
         plot_bgcolor="#0b1018",
         font=dict(color="#e5edf7"),
         uirevision="spherical-wrist-camera",
-        scene=dict(aspectmode="cube", bgcolor="#0b1018"),
+        scene=dict(aspectmode="cube", bgcolor="#0b1018", dragmode="orbit"),
     )
     return figure
 
@@ -476,6 +531,93 @@ def workspace_axis_ranges(geometry):
         (float(lower[index]), float(upper[index]))
         for index in range(3)
     )
+
+
+def intermediate_axis_ranges(geometry):
+    """Fixed, rounded degree limits keep the passive-space camera and guides stable."""
+    passive = geometry["passive_angles"]
+    padding = np.maximum(np.ptp(passive, axis=0) * 0.04, 1.0)
+    lower = np.floor((passive.min(axis=0) - padding) / 5.0) * 5.0
+    upper = np.ceil((passive.max(axis=0) + padding) / 5.0) * 5.0
+    return tuple((float(lo), float(hi)) for lo, hi in zip(lower, upper))
+
+
+def intermediate_figure(geometry, current_passive=None):
+    """Green home-branch surface and exact FK marker in theta4/5/6 order.
+
+    Build once; animation restyles only the final three guides and marker.
+    """
+    import plotly.graph_objects as go
+
+    passive = geometry["passive_angles"]
+    triangles = geometry["triangles"]
+    current = (
+        np.asarray(current_passive, dtype=float)
+        if current_passive is not None else np.full(3, np.nan)
+    )
+    if current.shape != (3,):
+        raise ValueError("Expected theta4, theta5, theta6 in degrees")
+    marker = current.tolist() if np.isfinite(current).all() else [None] * 3
+    figure = go.Figure([
+        go.Mesh3d(
+            x=passive[:, 0], y=passive[:, 1], z=passive[:, 2],
+            i=triangles[:, 0], j=triangles[:, 1], k=triangles[:, 2],
+            color="#22a884", opacity=0.64, flatshading=False,
+            lighting=dict(ambient=0.72, diffuse=0.55, specular=0.18, roughness=0.75),
+            lightposition=dict(x=100, y=100, z=150),
+            name="Sampled intermediate joint surface", showscale=False,
+            hovertemplate="θ₄=%{x:.3f}°, θ₅=%{y:.3f}°, θ₆=%{z:.3f}°<extra>Sampled surface</extra>",
+        ),
+    ])
+    # Only singly incident triangle edges belong to the actual sampled boundary.
+    # Outlining those edges avoids a fictitious convex hull in passive space.
+    edges = np.sort(np.concatenate((triangles[:, [0, 1]], triangles[:, [1, 2]],
+                                    triangles[:, [2, 0]])), axis=1)
+    edges, counts = np.unique(edges, axis=0, return_counts=True)
+    coordinates = {axis: [] for axis in "xyz"}
+    for edge in edges[counts == 1]:
+        for index, axis in enumerate("xyz"):
+            coordinates[axis].extend([float(passive[edge[0], index]),
+                                      float(passive[edge[1], index]), None])
+    figure.add_trace(go.Scatter3d(
+        **coordinates, mode="lines", line=dict(color="#a7f3d0", width=5),
+        name="Sampled surface boundary", hoverinfo="skip"))
+    ranges = intermediate_axis_ranges(geometry)
+    lower, upper = np.array(ranges).T
+    for index, symbol in enumerate(("θ₄", "θ₅", "θ₆")):
+        coordinates = {axis: [marker[j], marker[j]] for j, axis in enumerate("xyz")}
+        coordinates["xyz"[index]] = list(ranges[index]) if marker[0] is not None else [None, None]
+        figure.add_trace(go.Scatter3d(
+            **coordinates, mode="lines", line=dict(color="#ef4444", width=4),
+            name=f"Current FK {symbol} guide", showlegend=False, hoverinfo="skip"))
+    figure.add_trace(go.Scatter3d(
+        x=[marker[0]], y=[marker[1]], z=[marker[2]], mode="markers",
+        marker=dict(size=10, color="#ef4444", symbol="diamond",
+                    line=dict(color="#ffffff", width=2)),
+        name="Current FK intermediate angles",
+        hovertemplate="Current FK<br>θ₄=%{x:.4f}°, θ₅=%{y:.4f}°, θ₆=%{z:.4f}°<extra></extra>",
+    ))
+    axis_style = dict(showbackground=True, backgroundcolor="#111a27",
+                      gridcolor="#344256", zerolinecolor="#64748b",
+                      linecolor="#64748b", color="#dbe4ef", dtick=10)
+    figure.update_layout(
+        title="Intermediate joint space · home-connected branch",
+        template="plotly_dark", paper_bgcolor="#0b1018", plot_bgcolor="#0b1018",
+        font=dict(color="#e5edf7"), margin=dict(l=0, r=0, t=45, b=0),
+        legend=dict(orientation="h", y=-0.08, font=dict(color="#dbe4ef"),
+                    bgcolor="rgba(17, 26, 39, 0.75)"),
+        uirevision="intermediate-workspace-camera",
+        scene=dict(
+            dragmode="orbit",
+            bgcolor="#0b1018", aspectmode="data",
+            uirevision="intermediate-workspace-camera",
+            xaxis=dict(axis_style, title="θ₄ (degrees; top joint)", range=[lower[0], upper[0]]),
+            yaxis=dict(axis_style, title="θ₅ (degrees; middle joint)", range=[lower[1], upper[1]]),
+            zaxis=dict(axis_style, title="θ₆ (degrees; bottom joint)", range=[lower[2], upper[2]]),
+            camera=dict(eye=dict(x=1.6, y=1.6, z=1.1)),
+        ),
+    )
+    return figure
 
 
 def workspace_figure(geometry, gamma_slice_deg, current_angles_deg):
@@ -612,6 +754,7 @@ def workspace_figure(geometry, gamma_slice_deg, current_angles_deg):
         ),
         uirevision="orientation-workspace-camera",
         scene=dict(
+            dragmode="orbit",
             bgcolor="#0b1018",
             xaxis=dict(
                 axis_style, title="α (degrees; extrinsic world X)",
