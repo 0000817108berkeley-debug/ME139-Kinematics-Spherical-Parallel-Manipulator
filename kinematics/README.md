@@ -1,56 +1,60 @@
 # Kinematics backend
 
-The numerical backend is grouped by responsibility. Import the needed module;
-`kinematics` itself does not build frames, solve poses, or load plotting code.
-All angles at the public solver boundary are degrees; distances are millimetres.
-Positive joint rotation follows the documented local/world +z conventions.
+Import the module for the calculation you need. Public solver angles are in
+degrees and distances are in millimetres. Importing `kinematics` alone performs
+no frame construction, solving, or plotting.
 
-| Previous implementation | Canonical module | Responsibility |
-| --- | --- | --- |
-| `rigid_transform.py` | `kinematics.transforms` | Validated parent-from-child rigid transforms |
-| Geometry in `forward_kinematics.py` | `kinematics.geometry` | Raw CAD links, corrected links, home frames and conventions |
-| Frame propagation in `forward_kinematics.py` | `kinematics.forward` | Six independent joint angles and attachment-distance diagnostics |
-| `constrained_kinematics.py` | `kinematics.closure` | Fixed-center/rigid-triangle closure and assembly search |
-| `home_branch_kinematics.py` | `kinematics.home` | Continuation from home and passive/Euler-angle maps |
-| `exact_hip_kinematics.py` | `kinematics.cayley` | Independent exact quadratic closure in the Cayley chart |
-| `inverse_kinematics.py` | `kinematics.inverse` | Analytic drum-limited candidate generation |
+| Module | Responsibility |
+| --- | --- |
+| `geometry` | Constants, `RigidTransform`, measured/corrected links, home frames, conventions |
+| `forward` | Six independent joint angles and attachment-distance diagnostics |
+| `closure` | Fixed-center/rigid-triangle closure and assembly search |
+| `home` | Continuation from home and passive/Euler-angle maps |
+| `cayley` | Independent exact quadratic closure in the Cayley chart |
+| `inverse` | Analytic drum-limited candidate generation |
+| `workspace` | Shared passive-surface triangulation/interpolation, orientation extrema, constant-yaw chord, grid-resolution checks |
 
-`kinematics.constants` owns the identical drum-home azimuths, active limits, hip
-center and platform radius shared by these implementations. It holds only
-immutable tuples/scalars. The measured/corrected geometry and its explanatory
-comments remain together; no equations, tolerances, branch assumptions, or
-collision/passive-limit assumptions changed during this organization pass.
+Constants and transform classes are now defined together in `geometry.py`;
+`constants.py` and `transforms.py` were removed. `forward` still exposes the
+geometry names its callers use, such as `home_g_hip`, `HIP_CENTER`, and
+`RigidTransform`. Importing a numerical solver does not import plotting code.
+Importing `inverse` now initializes the shared geometry as well as constants.
 
-The six old root modules remain thin aliases to the exact canonical module
-objects. Existing imports, classes, private diagnostics, and monkeypatches
-therefore continue to work. `kinematics.forward` also re-exports the established
-geometry names used by callers such as `fk.home_g_hip` and `fk.HIP_CENTER`.
+The old root aliases (`rigid_transform`, `forward_kinematics`,
+`constrained_kinematics`, `home_branch_kinematics`, `exact_hip_kinematics`, and
+`inverse_kinematics`) were removed. Use direct imports:
 
-Both closure commands remain supported:
+```python
+from kinematics.geometry import RigidTransform
+from kinematics.forward import calculate_frames
+from kinematics.closure import solve_constrained_frames
+from kinematics.home import home_branch_pose, passive_angles, hip_angles
+from kinematics.cayley import exact_hip_pose
+from kinematics.inverse import inverse_candidates
+from kinematics.workspace import build_intermediate_surface, interpolate_intermediate_surface
+```
+
+Run these from the repository root:
 
 ```powershell
-.\.venv-kinematics\Scripts\python.exe constrained_kinematics.py --thetas 10 15 20
 .\.venv-kinematics\Scripts\python.exe -m kinematics.closure --thetas 10 15 20
+.\.venv-kinematics\Scripts\python.exe -m kinematics.workspace axis-limits
+.\.venv-kinematics\Scripts\python.exe -m kinematics.workspace yaw-chord
+.\.venv-kinematics\Scripts\python.exe -m kinematics.workspace resolution
 ```
 
-The mathematical approaches deliberately stay separate. Independent frame
-propagation fits an unconstrained attachment triangle; the closure solver fits
-about a fixed center; continuation selects an assembly branch; Cayley equations
-provide an independent algebraic formulation and have their own chart limits.
-Analytic IK candidates still require branch verification by the caller.
+The three workspace commands replace `orientation_axis_limits.py`,
+`constant_yaw_chord.py`, and `check_workspace_resolution.py`, respectively.
+Shared triangulation previously in `workspace_geometry.py` is also in
+`kinematics.workspace`. Cached input/output files retain their original names
+and repository-level `plots/` location. Importing the module does not run these
+searches or diagnostics.
 
-`orientation_axis_limits.py` and `constant_yaw_chord.py` remain separate numerical
-analysis tools. They perform different constrained searches and are not on the
-dashboard animation path. The chord command keeps its original repository-level
-`plots/home_branch_workspace_samples.csv` input and `plots/constant_yaw_chord.json`
-output. Shared sampled triangulation remains in `workspace_geometry.py`.
+No equations, tolerances, branch-selection rules, or collision/passive-limit
+assumptions changed. Independent propagation, fixed-center closure, continuation,
+and Cayley equations remain distinct methods; analytic IK candidates still
+require branch verification by the caller.
 
-Verification:
-
-```powershell
-.\.venv-kinematics\Scripts\python.exe -m unittest dashboard.tests.test_backend_organization dashboard.tests.test_consolidation dashboard.tests.test_solver_optimization
-```
-
-These checks cover legacy/canonical module identity and CLI equivalence, lazy
-imports without Matplotlib, saved transform/passive/Euler/feasibility results,
-the independent Cayley equations, and pre-optimization closure-branch agreement.
+Validation: `python -m unittest dashboard.tests.test_consolidation dashboard.tests.test_solver_optimization`.
+These tests include saved transforms/passive/Euler/feasibility results and
+agreement with the preserved pre-optimization closure solver.

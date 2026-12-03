@@ -92,7 +92,7 @@ def benchmark(repeats=3, count=150):
         runs.append(measurements)
     snapshots, feasibility = numerical_snapshot()
     root = Path(__file__).resolve().parents[1]
-    source_files = ["dashboard/app.py", "dashboard/model.py", "home_branch_kinematics.py"]
+    source_files = ["dashboard/app.py", "dashboard/model.py"]
     source_files.extend(str(path.relative_to(root)).replace("\\", "/")
                         for path in sorted((root / "kinematics").glob("*.py")))
     return {

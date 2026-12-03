@@ -4,7 +4,7 @@ from itertools import product
 import numpy as np
 from scipy.optimize import least_squares
 from . import forward as fk
-from .transforms import RigidTransform
+from .geometry import RigidTransform
 
 
 def solve_constrained_frames(theta1=0., theta2=0., theta3=0., *, tolerance_mm=1e-5, passive_guess_deg=None, multistart=True):

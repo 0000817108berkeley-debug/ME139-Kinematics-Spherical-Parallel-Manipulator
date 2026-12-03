@@ -10,7 +10,7 @@ rotations; branch tracking raises on failed or discontinuous roots.
 """
 import numpy as np
 from scipy.optimize import root
-from .constants import DRUM_HOME_AZIMUTHS_DEG, DRUM_ANGLE_LIMITS_DEG, HIP_CENTER_MM
+from .geometry import DRUM_HOME_AZIMUTHS_DEG, DRUM_ANGLE_LIMITS_DEG, HIP_CENTER_MM
 
 
 def closure(xyz, q):

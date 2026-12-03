@@ -7,7 +7,7 @@ This numerical module deliberately has no Matplotlib or rendering dependency.
 from itertools import product
 import numpy as np
 from scipy.spatial.transform import Rotation
-from .constants import DRUM_HOME_AZIMUTHS_DEG, DRUM_ANGLE_LIMITS_DEG
+from .geometry import DRUM_HOME_AZIMUTHS_DEG, DRUM_ANGLE_LIMITS_DEG
 
 
 def inverse_candidates(alpha,beta,gamma):

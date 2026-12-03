@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 from scipy.spatial import Delaunay
 
-import forward_kinematics as fk
+import kinematics.forward as fk
 from dashboard.model import (
     DRUM_INDICATOR_RADIUS_MM,
     build_intermediate_surface,
@@ -16,7 +16,7 @@ from dashboard.model import (
     load_workspace_samples,
     mechanism_trace_data,
 )
-from workspace_geometry import interpolate_intermediate_surface
+from kinematics.workspace import interpolate_intermediate_surface
 
 
 class IntermediateSurfaceTests(unittest.TestCase):

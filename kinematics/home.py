@@ -6,7 +6,7 @@ to q. This is an implicit numerical function, not a symbolic closed form.
 import numpy as np
 from scipy.spatial.transform import Rotation
 from .closure import solve_constrained_frames
-from .constants import DRUM_ANGLE_LIMITS_DEG
+from .geometry import DRUM_ANGLE_LIMITS_DEG
 
 
 def home_branch_pose(theta1, theta2, theta3, step_degrees=2.):

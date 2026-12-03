@@ -7,6 +7,8 @@ Run from the repository root:
 ```
 
 Open http://127.0.0.1:8050 . Local-only server with live reload.
+Install all dependencies using the root `requirements.txt`; the duplicate
+dashboard requirements file has been consolidated into it.
 
 All four views are permanently mounted in a 2x2 grid (one column on narrow
 screens): FK, IK, intermediate joint space, and orientation workspace. Large
@@ -55,12 +57,21 @@ node dashboard/tests/test_controller.cjs
 .\.venv-kinematics\Scripts\python.exe -m dashboard.benchmark --output dashboard/validation/after.json --compare dashboard/validation/baseline-repeat.json
 ```
 
-49 Python tests and both JavaScript regression suites passed. Node is not on
+48 Python tests and both JavaScript regression suites passed after file consolidation. Node is not on
 this shell's PATH; the JS checks were executed using the connected Node runtime.
 The JS suites exercise all four graphs during pointer/wheel gestures, camera
 preservation, latest-only rendering, release outside the canvas, frame toggles,
 slice changes, and the controller's single request loop using mocked Plotly.
 Actual browser interaction verification is distinct; see HANDOFF.md.
+
+The December 3 file consolidation reduced project files from 115 to 66
+(Python files: 77 to 29). One former test solely checking removed compatibility
+aliases was retired; numerical and dashboard behavior checks remain. All 21
+pre/post output fingerprints matched exactly: initial layout, callback graph,
+FK/IK readouts and traces, invalid-pose outputs, and workspace slices. Live
+loopback HTTP checks passed for the page, layout, callback definitions, JS/CSS
+assets, and FK API. The benchmark also matched the preserved numerical results.
+The app entry point, layout, and browser assets were unchanged.
 
 The original optimization measured median 7.86 -> 6.41 ms and p95 14.48 -> 9.11 ms.
 The December 2 consolidation comparison, including the newer inverse-Jacobian
@@ -73,8 +84,8 @@ its preserved source checkpoint. Full records are in
 `validation/pre-consolidation-2026-12-02.json` and
 `validation/post-consolidation-2026-12-02.json`.
 
-Consolidation map and preserved old launchers: [plotting README](../plotting/README.md).
-Backend geometry, classes and solver map: [kinematics README](../kinematics/README.md).
+Consolidated plotting commands (the old root launchers were removed): [plotting README](../plotting/README.md).
+Backend geometry, classes, workspace diagnostics, and solver map: [kinematics README](../kinematics/README.md).
 The checkpoint is Git tag `checkpoint/dashboard-before-six-changes-2026-12-01`
 at original commit `14ffa42`. Source and generated-data ZIPs are in `.checkpoints/`.
 An additional snapshot before the final reorganization is

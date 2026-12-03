@@ -6,7 +6,6 @@ Closure and branch tracking remain explicit, separate solver operations.
 import numpy as np
 from . import geometry as _geometry
 from .geometry import *  # Re-export the established geometry API.
-from .transforms import RigidTransform
 
 
 def __getattr__(name):

@@ -6,11 +6,13 @@ import subprocess
 import types
 import unittest
 from unittest.mock import patch
+import sys
+from kinematics import forward, geometry
 
 import numpy as np
 
-import constrained_kinematics as optimized
-import home_branch_kinematics as home
+import kinematics.closure as optimized
+import kinematics.home as home
 
 
 class SolverOptimizationTests(unittest.TestCase):
@@ -26,7 +28,9 @@ class SolverOptimizationTests(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError) as error:
             raise unittest.SkipTest("Local pre-change checkpoint is unavailable") from error
         cls.reference = types.ModuleType("checkpoint_constrained_kinematics")
-        exec(compile(source, "checkpoint:constrained_kinematics.py", "exec"), cls.reference.__dict__)
+        # Supply the historical import names only while loading the reference.
+        with patch.dict(sys.modules, {"forward_kinematics": forward, "rigid_transform": geometry}):
+            exec(compile(source, "checkpoint:constrained_kinematics.py", "exec"), cls.reference.__dict__)
 
     def assert_same_solutions(self, before, after):
         self.assertEqual(before["search_exhaustive"], after["search_exhaustive"])

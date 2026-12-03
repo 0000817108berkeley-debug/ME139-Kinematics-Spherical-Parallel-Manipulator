@@ -9,7 +9,7 @@ from scipy.spatial.transform import Rotation
 
 from kinematics.home import home_branch_pose
 from kinematics.inverse import inverse_candidates
-from workspace_geometry import build_intermediate_surface
+from kinematics.workspace import build_intermediate_surface
 
 
 ROOT = Path(__file__).resolve().parents[1]

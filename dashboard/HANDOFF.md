@@ -1,4 +1,9 @@
-# Resumable dashboard handoff
+# Historical dashboard handoff
+
+This records the earlier dashboard feature work. The December 3 file
+consolidation supersedes its file paths and working-tree/server status; see
+[the current repository guide](../README.md). The dashboard feature limitations
+and incomplete historical browser verification described below remain relevant.
 
 Temporary stopping point requested by user when usage approaches a limit.
 Original checkpoint: `checkpoint/dashboard-before-six-changes-2026-12-01`,

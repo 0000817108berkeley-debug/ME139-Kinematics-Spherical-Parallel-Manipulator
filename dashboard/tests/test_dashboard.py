@@ -3,8 +3,8 @@ import unittest
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-import forward_kinematics as original_fk
-from home_branch_kinematics import home_branch_pose
+import kinematics.forward as original_fk
+from kinematics.home import home_branch_pose
 from dashboard.app import (
     render_forward,
     render_inverse,
